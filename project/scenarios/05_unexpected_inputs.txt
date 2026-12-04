@@ -1,0 +1,60 @@
+# Scenario 05: Unexpected switch inputs
+# Exercise all three switches in every FSM state.
+
+start 1791273600
+
+# tick  temp  rh    switches
+
+# OFF: START and END presses are ignored.
+0       23.5  15.0  0x0
+1       23.5  15.0  0x6
+2       23.5  15.0  0x0
+
+# PREHEAT: premature START and END presses.
+3       23.5  15.0  0x1
+4       23.5  15.0  0x7
+5       23.5  15.0  0x1
+
+# POWER off during PREHEAT.
+6       50.0  15.0  0x0
+
+# COOLDOWN: all switches change.
+7       50.0  15.0  0x7
+8       50.0  15.0  0x0
+9       39.9  15.0  0x0
+
+# Return to READY.
+10      77.9  15.0  0x1
+11      78.0  15.0  0x1
+
+# READY: premature SESSION_END is ignored.
+12      79.0  15.0  0x5
+13      79.0  15.0  0x1
+
+# POWER off during READY.
+14      79.0  15.0  0x0
+15      39.9  15.0  0x0
+
+# Begin a normal session.
+16      77.9  15.0  0x1
+17      78.0  15.0  0x1
+18      79.0  15.0  0x3
+
+# SESSION: repeated START is ignored.
+19      77.5  15.0  0x1
+20      77.5  15.0  0x3
+21      77.5  15.0  0x1
+
+# End the session.
+22      77.5  15.0  0x5
+23      39.9  15.0  0x0
+
+# Begin another session.
+24      77.9  15.0  0x1
+25      78.0  15.0  0x1
+26      79.0  15.0  0x3
+27      79.0  15.0  0x1
+
+# POWER off during SESSION.
+28      79.0  15.0  0x0
+29      39.9  15.0  0x0

@@ -12,3 +12,5 @@ iom361_r4/
 *.bak
 /test_store_bst
 /tests/test_aux
+/tests/test_clock
+/tests/test_sensor

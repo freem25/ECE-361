@@ -11,6 +11,7 @@
 #include "store.h"
 #include "aux.h"
 #include "report.h"
+#include "sauna_clock.h"
 
 int main(int argc, char *argv[])
 {
@@ -111,7 +112,13 @@ int humidity_lockout = 0;
         _iom361_set_switches(line->switches);
 
         /* Calculate the current Unix timestamp. */
-        time_t now = scenario.start + (time_t)tick;
+        time_t now;
+
+        if (sauna_clock_at_tick(scenario.start, tick, &now) != 0) {
+            fprintf(stderr, "Timestamp calculation failed\n");
+            aux_destroy(buffer);
+            return 1;
+        }
 
         /* Read temperature and humidity through the registers. */
         reading_t reading = {0};
@@ -382,12 +389,11 @@ uint32_t status = sauna_status_pack(
 
 
         /* Format the timestamp in UTC. */
-        struct tm *utc = gmtime(&reading.timestamp);
         char time_string[32];
 
-        if (utc == NULL ||
-            strftime(time_string, sizeof(time_string),
-                     "%Y-%m-%d %H:%M:%S", utc) == 0) {
+        if (sauna_clock_format(reading.timestamp,
+                               time_string,
+                               sizeof(time_string)) != 0) {
             fprintf(stderr, "Time formatting failed\n");
            /* Free the circular buffer before exiting. */
             aux_destroy(buffer);

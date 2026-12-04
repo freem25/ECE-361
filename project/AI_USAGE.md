@@ -109,3 +109,57 @@ The full test suite completed successfully with
 68 passing checks and zero failures.
 
 The existing FSM source code was preserved.
+
+## Week 6 Completion: Hardware, Clock, and Sensor Testing
+
+### AI Tool Used
+
+ChatGPT (OpenAI)
+
+### How AI Was Used
+
+ChatGPT assisted with reviewing the remaining Week 6
+requirements and developing additional verification
+coverage.
+
+AI assistance included:
+
+- Designing the unexpected-input scenario.
+- Reviewing coverage of all 15 state-switch combinations.
+- Calculating expected scenario traces.
+- Designing the midnight rollover scenario.
+- Calculating Unix timestamps and UTC date transitions.
+- Creating the dedicated clock module.
+- Integrating clock functions into main.c.
+- Developing four clock unit tests.
+- Developing six sensor conversion unit tests.
+- Updating the Makefile and .gitignore.
+- Providing sanitizer compilation and testing commands.
+- Documenting the Year 2038 problem.
+- Reviewing terminal test results.
+
+### Design Improvement
+
+The original timestamp calculation and UTC formatting
+operations were implemented directly inside main.c.
+
+These operations were moved into a separate clock
+module so that the controller and its unit tests use
+the same implementation.
+
+Timestamp overflow checks were also introduced.
+
+### Verification
+
+The completed test suite contained 75 unit tests
+and five automated scenario comparisons.
+
+All 80 checks passed with zero failures.
+
+All 103 expected scenario trace lines matched.
+
+AddressSanitizer and UndefinedBehaviorSanitizer
+reported no errors during the test suite execution.
+
+The existing FSM, sensor, circular buffer, and BST
+implementations were preserved.

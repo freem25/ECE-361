@@ -1,0 +1,19 @@
+# Scenario 07: Midnight rollover
+# Verify UTC date rollover during normal sauna operation.
+
+# October 6, 2026, 23:59:40 UTC
+start 1791331180
+
+# tick  temp  rh    switches
+0       23.5  15.0  0x0
+1       77.9  15.0  0x1
+18      78.0  15.0  0x1
+19      80.0  15.0  0x1
+
+# Midnight: October 7, 2026, 00:00:00 UTC
+20      80.0  15.0  0x3
+
+# Continue normal operation after midnight.
+21      79.0  15.0  0x1
+23      79.0  15.0  0x5
+25      39.9  15.0  0x0

@@ -688,3 +688,142 @@ required for these corrections.
 
 The remaining scenario tests and consolidated test
 summary will be completed during subsequent project work.
+
+## 12. Week 6 Completion: Hardware, Clock, and Sensor Verification
+
+### Objective
+
+Complete the remaining hardware integration verification,
+unexpected-input testing, UTC clock testing, and sensor
+conversion testing required by the project specification.
+
+### Clock Module
+
+The timestamp calculation and UTC formatting operations
+were separated from main.c into sauna_clock.c and
+sauna_clock.h.
+
+The sauna_clock_at_tick() function calculates each
+timestamp from the scenario starting time and elapsed
+tick count.
+
+The function checks for arithmetic overflow and verifies
+that the resulting timestamp fits in time_t on the
+target Ubuntu environment.
+
+The sauna_clock_format() function uses gmtime() and
+strftime() to format timestamps consistently in UTC.
+
+Both main.c and the clock unit tests use these same
+functions.
+
+### Clock Unit Tests
+
+Four dedicated clock tests were implemented:
+
+- Correct starting timestamp.
+- Advancing the clock by 59 seconds.
+- Midnight rollover into the following calendar day.
+- February 28, 2027 rollover into March 1, 2027.
+
+All four tests passed.
+
+### Sensor Conversion Unit Tests
+
+Six dedicated sensor tests were implemented using
+the iom361 hardware simulator and sensor_read().
+
+The tests verify temperature and humidity conversion,
+decimal precision, operating thresholds, and timestamp
+preservation.
+
+The tested temperatures include:
+
+- 0.0 C
+- 100.0 C
+- 78.0 C
+- 80.0 C
+- 40.0 C
+- 77.9 C
+
+All six tests passed.
+
+The existing sensor implementation was preserved.
+
+### Scenario 05: Unexpected Inputs
+
+Scenario 05 exercises all three switches in each of
+the five operating states.
+
+All 15 state-switch combinations are covered when
+evaluated using the state immediately before processing
+each switch change.
+
+The scenario verifies premature button presses,
+repeated session-start requests, power interruptions,
+and attempted restarts during cooldown.
+
+All 30 trace lines matched their expected output.
+
+### Scenario 07: Midnight Rollover
+
+Scenario 07 begins on October 6, 2026, at 23:59:40 UTC.
+
+The controller transitions from READY to SESSION at
+midnight on October 7, 2026.
+
+The trace confirms that the calendar date changes
+correctly while normal controller operation continues.
+
+All 26 trace lines matched their expected output.
+
+### Year 2038 Problem
+
+A signed 32-bit time_t can represent a maximum Unix
+timestamp of 2147483647 seconds.
+
+This corresponds to January 19, 2038, at 03:14:07 UTC.
+
+One second later, the correct timestamp can no longer
+be represented by a signed 32-bit time_t.
+
+An unchecked signed overflow could cause undefined
+behavior, incorrect dates, invalid elapsed-time
+calculations, incorrect session timeout decisions,
+and inaccurate time-window reports.
+
+The clock module checks timestamp arithmetic and
+rejects results that cannot be represented on the
+target platform.
+
+Using a signed 64-bit time_t avoids the practical
+Year 2038 limitation.
+
+### Automated Testing and Verification
+
+The Makefile now automatically builds and runs the
+clock and sensor unit tests, along with all five
+completed scenario comparisons.
+
+Verification results:
+
+- Week 4 storage tests: 12 passed.
+- Week 8 BST tests: 19 passed.
+- FSM tests: 16 passed.
+- Status word tests: 8 passed.
+- Circular buffer tests: 10 passed.
+- Clock tests: 4 passed.
+- Sensor tests: 6 passed.
+- Scenario comparisons: 5 passed.
+
+Total: 80 passing checks, 0 failures.
+
+All 103 expected scenario trace lines matched.
+
+The test suite was also executed with AddressSanitizer
+and UndefinedBehaviorSanitizer enabled.
+
+No sanitizer errors were reported.
+
+Normal compilation settings were restored following
+sanitizer verification.
