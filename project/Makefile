@@ -4,7 +4,7 @@ LDLIBS = -lm
 
 OBJS = main.o iom361_r4.o sensor.o scenario.o fsm.o store.o aux.o report.o bits.o sauna_status.o
 
-.PHONY: all test clean
+.PHONY: all test clean test-scenarios
 
 all: sauna
 
@@ -50,7 +50,7 @@ tests/test_aux: tests/test_aux.c aux.c aux.h sensor.h
 
 # Run the sauna scenario and all current unit tests.
 test: sauna test_store_week4 test_store_bst test_fsm test_sauna_status tests/test_aux
-	./sauna scenarios/01_normal.txt > /dev/null
+	$(MAKE) test-scenarios
 	./test_store_week4
 	./test_store_bst
 	./test_fsm
@@ -64,3 +64,19 @@ test: sauna test_store_week4 test_store_bst test_fsm test_sauna_status tests/tes
 clean:
 	rm -f sauna $(OBJS) test_store_week4 test_store_bst test_fsm test_sauna_status tests/test_aux
 
+
+
+# Run and compare the required Week 5 scenario traces.
+test-scenarios: sauna
+	@set -eu; \
+	actual=$$(mktemp); \
+	trap 'rm -f "$$actual"' EXIT; \
+	for scenario in 01_normal 03_thresholds 04_humidity_rule_corrected; do \
+	    if ./sauna "scenarios/$$scenario.txt" > "$$actual" && \
+	       diff -u "scenarios/$$scenario.expected" "$$actual"; then \
+	        echo "Scenario $$scenario: PASS"; \
+	    else \
+	        echo "Scenario $$scenario: FAIL"; \
+	        exit 1; \
+	    fi; \
+	done

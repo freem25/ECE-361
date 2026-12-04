@@ -613,3 +613,78 @@ and unit-tested.
 Integration of record insertion into the main
 scenario replay and reporting functionality
 remains future project work.
+
+## 11. Week 5 Completion: Automated Scenario Verification
+
+### Objective
+
+Complete the required Week 5 scenario tests and establish
+automated regression testing for the sauna controller.
+
+### Verified Scenarios
+
+| Scenario | Description | Trace lines | Result |
+|---|---|---:|---|
+| 01 | Normal operation | 23 | PASS |
+| 03 | Exact operating thresholds | 12 | PASS |
+| 04 | Humidity protection | 12 | PASS |
+
+All 47 trace lines matched their independently reviewed
+expected outputs exactly.
+
+### Normal Operation
+
+Scenario 01 verifies the complete operating sequence:
+
+OFF -> PREHEAT -> READY -> SESSION -> COOLDOWN -> OFF
+
+The test also verifies heater hysteresis, ventilation,
+the ready lamp, and packed status-word values.
+
+### Operating Thresholds
+
+Scenario 03 verifies the temperature thresholds of
+78.0 C, 80.0 C, and 40.0 C, along with the humidity
+thresholds of 30.0% and 40.0% RH.
+
+The test includes values immediately above or below
+these thresholds to verify the specified boundary behavior.
+
+### Humidity Protection
+
+Scenario 04 verifies that excessive humidity disables
+the heater during SESSION, even when the temperature
+is below the normal heating threshold.
+
+Humidity lockout remains active at exactly 30.0% RH
+and clears only when humidity falls below 30.0% RH.
+
+The corrected humidity scenario is used for regression
+testing.
+
+### Automated Regression Testing
+
+The Makefile now provides a test-scenarios target.
+
+Each scenario is executed and its actual output is
+compared against a committed expected-output file
+using diff.
+
+A mismatch or execution failure produces a failed test
+and a nonzero exit status.
+
+The make test target automatically executes all three
+scenario comparisons alongside the existing unit tests.
+
+### Verification Results
+
+- Existing unit tests: 65 passed, 0 failed.
+- Automated scenario tests: 3 passed, 0 failed.
+- Total checks: 68 passed, 0 failed.
+- Expected trace lines matched: 47 of 47.
+
+No changes to the existing FSM implementation were
+required for these corrections.
+
+The remaining scenario tests and consolidated test
+summary will be completed during subsequent project work.

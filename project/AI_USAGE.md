@@ -64,3 +64,48 @@ The storage BST is implemented and unit-tested.
 Inserting complete records during scenario replay
 and implementing the reporting functionality are
 still future project tasks.
+
+## Week 5 Completion and Regression Testing
+
+### AI Tool Used
+
+ChatGPT (OpenAI)
+
+### How AI Was Used
+
+ChatGPT assisted with auditing the existing project
+against the individual project specification and
+identifying incomplete scenario-testing requirements.
+
+AI assistance included:
+
+- Reviewing the existing finite state machine.
+- Reviewing temperature and humidity threshold behavior.
+- Calculating expected scenario traces.
+- Checking packed status-word values.
+- Creating expected-output files for scenarios 01, 03,
+  and 04.
+- Updating the Makefile to automate trace comparisons.
+- Updating .gitignore to exclude compiled executables.
+- Documenting the verification results.
+
+### Testing Improvement
+
+The previous Makefile executed the normal scenario
+but discarded its output using /dev/null.
+
+This confirmed successful execution but did not verify
+the correctness of the resulting trace.
+
+The revised Makefile compares actual scenario output
+against independently reviewed expected-output files.
+
+### Verification
+
+All three scenario comparisons passed, with 47 of 47
+trace lines matching their expected values.
+
+The full test suite completed successfully with
+68 passing checks and zero failures.
+
+The existing FSM source code was preserved.

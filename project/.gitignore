@@ -10,3 +10,5 @@ iom361_r4/
 
 # Local backup files
 *.bak
+/test_store_bst
+/tests/test_aux
