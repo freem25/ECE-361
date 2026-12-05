@@ -4,7 +4,7 @@
 
 The Sauna Controller is a climate control system that monitors temperature and humidity. It uses 3 switches and 3 LEDs along with an RGB LED to control and display the current operating status.
 
-The system will use the iom361 r4 simulator to read inputs and control outputs.
+The system uses the iom361 r4 simulator to read inputs and control outputs.
 
 ## 2. System States
 
@@ -29,6 +29,30 @@ The system will use the iom361 r4 simulator to read inputs and control outputs.
 - Heating is turned off.
 - The system allows the sauna to cool before returning to OFF.
 
+### Justification of the Five-State Design
+
+The five-state design is appropriate because each
+state represents a distinct operating condition
+with different control responsibilities. OFF
+prevents heating while the device is inactive.
+PREHEAT raises the temperature before use, while
+READY indicates that a session may safely begin.
+Separating READY from SESSION prevents premature
+session activation and allows the 900-second timer
+to begin only when the session starts. COOLDOWN
+separates session termination from complete
+shutdown so that ventilation continues until the
+temperature falls below 40 degrees C.
+
+A smaller state machine would require additional
+flags to distinguish these operating conditions,
+making the transition logic more difficult to
+understand and test. A limitation of the assigned
+design is the absence of a dedicated FAULT state
+for hardware failures. However, the five assigned
+states are sufficient for the specified simulator
+and operating rules.
+
 ## 3. Events
 
 The controller responds to events such as:
@@ -42,7 +66,7 @@ The controller responds to events such as:
 
 ## 4. State Transitions
 
-Proposed normal sequence:
+Implemented normal sequence:
 
 OFF → PREHEAT → READY → SESSION → COOLDOWN → OFF
 
@@ -72,11 +96,11 @@ Stores complete sauna records in a binary search tree ordered by quantized humid
 
 **aux.c / aux.h**
 
-Contains helper functions used by the controller.
+Implements the S3 circular buffer, retaining the 30 most recent sensor readings.
 
 **report.c / report.h**
 
-Handles messages and status information displayed to the user.
+Implements Q1 historical time-window reporting with chronological sorting.
 
 
 ## 6. Current Integration Progress
@@ -102,7 +126,8 @@ The controller currently supports:
 - Timestamped scenario traces.
 
 Storage, circular-buffer, and reporting functionality
-still require further integration and testing.
+are fully integrated into scenario replay.
+All three modules have dedicated automated tests.
 
 
 ## 7. Week 5: Finite State Machine (FSM)
@@ -192,14 +217,14 @@ may start PREHEAT on the following tick.
 State-transition actions communicate entry into PREHEAT, READY,
 SESSION, COOLDOWN, or OFF, and turn humidity lockout on/off. They do not
 by themselves enforce heater temperature hysteresis. The actuator
-logic, to be added in main.c, must turn the heater on below 78.0 C,
+logic in main.c turns the heater on below 78.0 C,
 turn it off at 80.0 C, and retain the previous heater setting between
 78.0 and 80.0 C. Entry into READY at 78.0 C must **not** force the
 heater off early. COOLDOWN always turns the heater off and opens the
 vent. During SESSION, humidity > 40.0 %RH blocks heating until
 humidity < 30.0 %RH, independently of temperature. The READY_LAMP
 identifies the READY state, and the RGB LED uses a distinct color per
-state (colors will be selected before hardware output integration).
+state, with assignments documented in Section 8.
 
 ### Decisions where the rules were silent
 
@@ -213,10 +238,10 @@ state (colors will be selected before hardware output integration).
 - Power on during COOLDOWN does not bypass the cooling requirement.
 - Humidity is not an automatic stop condition in PREHEAT; the specified
   humidity heater lockout applies only during SESSION.
-- The main replay code will generate events, and fsm.c will only map
+- The main replay code generates events, and fsm.c maps
   state/event pairs to next-state/action pairs. This separates input
   interpretation from the table-driven state machine.
-- If multiple conditions occur in one tick, the later event selector
+- If multiple conditions occur in one tick, the event selector
   must prioritize POWER_OFF while in an active state, then
   SESSION_END or SESSION_TIMEOUT, and then other relevant events.
   During COOLDOWN, COOL_COMPLETE must still be processed even if
@@ -226,6 +251,21 @@ state (colors will be selected before hardware output integration).
 - No independent overtemperature emergency threshold was provided in
   the assignment; no arbitrary limit is invented here.
 
+
+### Justification of Event Generation in main.c
+
+Event generation is performed in main.c because
+the replay loop already has access to sensor
+readings, switch values, previous switch values,
+and elapsed session time. The FSM module is
+therefore responsible only for mapping state
+and event pairs to next states and actions.
+
+This separation reduces coupling between the
+hardware interface and the transition table.
+It also allows the FSM to be tested independently
+without requiring the hardware simulator or
+scenario replay.
 
 ### Implementation and testing status
 
@@ -244,12 +284,13 @@ The normal scenario, temperature threshold scenario, and
 corrected humidity scenario have produced the expected
 state transitions and outputs.
 
-The 900-second timeout has been checked in the FSM unit
-tests but still requires end-to-end scenario testing.
+The 900-second session timeout is implemented in main.c.
+The timeout transition is verified by the FSM unit tests.
+A separate end-to-end timeout scenario was not performed.
 
-Automated scenario trace comparisons and full integration
-of the storage, auxiliary, and reporting modules remain
-future work.
+Automated scenario comparisons and integration of the
+storage, auxiliary, and reporting modules were completed
+during subsequent project development.
 
 
 
@@ -353,11 +394,11 @@ The following functionality has been verified:
 
 The current test suite includes 3 passing storage checks, 16 passing FSM tests, and 8 passing status-word tests.
 
-### Remaining Project Work
+### Final Integration Status
 
-The replay loop currently initializes the storage, auxiliary, and reporting modules, but does not yet fully integrate record insertion, circular-buffer updates, or report generation.
+The replay loop now updates the circular buffer, inserts complete BST records, and supports Q1 report generation.
 
-Additional scenario regression tests and the remaining project-specific data-structure requirements will be completed in later development.
+The subsequent sections document the completed data structures and regression tests.
 
 ## 9. Week 7: S3 Circular Buffer Implementation
 
@@ -551,6 +592,27 @@ multiple readings have the same humidity key.
 Each record retains its original timestamp,
 temperature, state, and status word.
 
+### Justification of Duplicate-Key Handling
+
+Duplicate humidity keys are stored as separate
+nodes because each reading represents an
+individual historical observation. A simple
+occurrence count would lose the original
+timestamps, temperatures, states, and status
+words needed for Q1 reporting.
+
+Storing a list of records within each node is
+another possible solution, but would introduce
+additional list-management logic. Separate nodes
+allow the existing BST insertion and traversal
+operations to remain straightforward.
+
+The disadvantage is that many equal keys can
+produce an unbalanced tree, increasing its
+height and worst-case search cost. This trade-off
+is accepted for the specified scenario-based
+application.
+
 ### Binary Search Tree Operations
 
 The store module supports:
@@ -603,16 +665,15 @@ The Week 8 BST tests verify:
 All 19 dedicated BST tests passed.
 
 The full project test suite also passed with
-65 tests and zero failures.
+66 tests and zero failures.
 
 ### Integration Status
 
 The binary search tree storage module is implemented
 and unit-tested.
 
-Integration of record insertion into the main
-scenario replay and reporting functionality
-remains future project work.
+Record insertion into the main scenario replay and
+Q1 reporting were completed during Week 9.
 
 ## 11. Week 5 Completion: Automated Scenario Verification
 
@@ -678,16 +739,17 @@ scenario comparisons alongside the existing unit tests.
 
 ### Verification Results
 
-- Existing unit tests: 65 passed, 0 failed.
+- Existing unit tests: 66 passed, 0 failed.
 - Automated scenario tests: 3 passed, 0 failed.
-- Total checks: 68 passed, 0 failed.
+- Total checks: 69 passed, 0 failed.
 - Expected trace lines matched: 47 of 47.
 
 No changes to the existing FSM implementation were
 required for these corrections.
 
-The remaining scenario tests and consolidated test
-summary will be completed during subsequent project work.
+The remaining scenario tests were completed during
+Weeks 6 through 9. The consolidated test summary
+was implemented during Week 10.
 
 ## 12. Week 6 Completion: Hardware, Clock, and Sensor Verification
 
@@ -807,7 +869,7 @@ completed scenario comparisons.
 
 Verification results:
 
-- Week 4 storage tests: 12 passed.
+- Week 4 storage tests: 13 passed.
 - Week 8 BST tests: 19 passed.
 - FSM tests: 16 passed.
 - Status word tests: 8 passed.
@@ -816,7 +878,7 @@ Verification results:
 - Sensor tests: 6 passed.
 - Scenario comparisons: 5 passed.
 
-Total: 80 passing checks, 0 failures.
+Total: 81 passing checks, 0 failures.
 
 All 103 expected scenario trace lines matched.
 
@@ -892,10 +954,10 @@ The executable is also excluded through .gitignore.
 
 ### Verification Results
 
-- Existing unit tests: 75 passed.
+- Existing unit tests: 76 passed.
 - Circular buffer integration checks: 6 passed.
 - Automated scenario comparisons: 6 passed.
-- Total checks: 87 passed, 0 failed.
+- Total checks: 88 passed, 0 failed.
 - Expected scenario trace lines matched: 138 of 138.
 
 No errors were reported during AddressSanitizer
@@ -1075,7 +1137,7 @@ All reporting tests are included in make test.
 
 ### Verification Results
 
-- Week 4 storage tests: 12 passed.
+- Week 4 storage tests: 13 passed.
 - Week 8 BST tests: 19 passed.
 - FSM tests: 16 passed.
 - Status word tests: 8 passed.
@@ -1087,7 +1149,7 @@ All reporting tests are included in make test.
 - Normal scenario comparisons: 6 passed.
 - Reporting scenario comparisons: 6 passed.
 
-Total: 100 passing checks, 0 failures.
+Total: 101 passing checks, 0 failures.
 
 All seven required scenarios passed.
 
@@ -1118,3 +1180,51 @@ AddressSanitizer and UndefinedBehaviorSanitizer
 testing also reported no errors.
 
 Normal compilation settings were restored.
+
+## 15. Week 10: Consolidated Testing and Failure Detection
+
+### Consolidated Test Runner
+
+The tests/run_all_tests.sh script executes all
+unit, integration, and scenario test groups.
+
+The script counts actual PASS and FAIL results
+rather than displaying a predetermined total.
+
+It also detects incomplete execution, unexpected
+test counts, and inconsistent exit statuses.
+
+The verified testing breakdown is:
+
+- Unit tests: 83.
+- Circular buffer integration checks: 6.
+- Normal scenario comparisons: 6.
+- Reporting scenario comparisons: 6.
+
+Total: 101 automated checks.
+
+The make test command ends with the consolidated
+summary:
+
+    Tests passed: 101, failed: 0, not run: 0, suite errors: 0
+
+A successful test run returns exit status 0.
+An unsuccessful test run returns a nonzero status.
+
+### Deliberate Failure Detection
+
+A temporary project copy was used to introduce an
+intentional mismatch in Scenario 01 expected output.
+
+The resulting test summary was:
+
+    Tests passed: 100, failed: 1, not run: 0, suite errors: 0
+
+The remaining tests continued to execute, and
+make test returned an unsuccessful exit status.
+
+The original project remained unchanged and
+subsequently passed all 101 checks.
+
+This verifies both successful execution and
+correct failure detection.

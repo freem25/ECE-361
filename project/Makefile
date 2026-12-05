@@ -4,7 +4,7 @@ LDLIBS = -lm
 
 OBJS = main.o iom361_r4.o sensor.o scenario.o fsm.o store.o aux.o report.o bits.o sauna_status.o sauna_clock.o
 
-.PHONY: all test clean test-scenarios test-reports
+.PHONY: all test clean test-scenarios test-reports test-normal-scenarios
 
 all: sauna
 
@@ -51,16 +51,7 @@ tests/test_aux: tests/test_aux.c aux.c aux.h sensor.h
 
 # Run the sauna scenario and all current unit tests.
 test: sauna test_store_week4 test_store_bst test_fsm test_sauna_status tests/test_aux tests/test_clock tests/test_sensor tests/test_aux_scenario tests/test_report
-	$(MAKE) test-scenarios
-	./test_store_week4
-	./test_store_bst
-	./test_fsm
-	./test_sauna_status
-	./tests/test_aux
-	./tests/test_clock
-	./tests/test_sensor
-	./tests/test_aux_scenario
-	./tests/test_report
+	sh tests/run_all_tests.sh "$(MAKE)"
 
 
 
@@ -73,7 +64,14 @@ clean:
 
 # Run and compare the required Week 5 scenario traces.
 test-scenarios: sauna
+	@status=0; \
+	$(MAKE) test-normal-scenarios || status=1; \
+	$(MAKE) test-reports || status=1; \
+	exit $$status
+
+test-normal-scenarios: sauna
 	@set -eu; \
+	failed=0; \
 	actual=$$(mktemp); \
 	trap 'rm -f "$$actual"' EXIT; \
 	for scenario in 01_normal 02_wraparound 03_thresholds 04_humidity_rule_corrected 05_unexpected_inputs 07_midnight; do \
@@ -82,10 +80,10 @@ test-scenarios: sauna
 	        echo "Scenario $$scenario: PASS"; \
 	    else \
 	        echo "Scenario $$scenario: FAIL"; \
-	        exit 1; \
+	        failed=1; \
 	    fi; \
-	done
-	$(MAKE) test-reports
+	done; \
+	exit $$failed
 
 # Build the clock unit tests.
 tests/test_clock: tests/test_clock.c sauna_clock.c sauna_clock.h

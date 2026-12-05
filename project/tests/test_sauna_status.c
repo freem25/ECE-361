@@ -78,8 +78,15 @@ int main(void)
     /* TEST 8: Verify all unused bits remain zero. */
     word = sauna_status_pack(FSM_READY, 0x7u, 1);
 
-    check((word & 0xFFFFFF80u) == 0u,
-          "Unused status bits remain zero");
+    result = sauna_status_unpack(word);
+
+    check((word & 0xFFFFFF80u) == 0u &&
+          result.state == FSM_READY &&
+          result.heater == 1 &&
+          result.vent == 1 &&
+          result.ready == 1 &&
+          result.humidity_lockout == 1,
+          "All fields round-trip; unused status bits remain zero");
 
     /* Display the final results. */
     printf("\nTests passed: %d\n", tests_passed);

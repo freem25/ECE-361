@@ -44,13 +44,13 @@ the C11 standard and warning flags.
 
 The full test suite passed:
 
-- Week 4 storage: 12 tests
+- Week 4 storage: 13 tests
 - Week 8 BST: 19 tests
 - FSM: 16 tests
 - Status word: 8 tests
 - Circular buffer: 10 tests
 
-Total: 65 tests passed, 0 failed.
+Total: 66 tests passed, 0 failed.
 
 The project was also rebuilt and tested using
 AddressSanitizer and UndefinedBehaviorSanitizer.
@@ -106,7 +106,7 @@ All three scenario comparisons passed, with 47 of 47
 trace lines matching their expected values.
 
 The full test suite completed successfully with
-68 passing checks and zero failures.
+69 passing checks and zero failures.
 
 The existing FSM source code was preserved.
 
@@ -151,10 +151,10 @@ Timestamp overflow checks were also introduced.
 
 ### Verification
 
-The completed test suite contained 75 unit tests
+The completed test suite contained 76 unit tests
 and five automated scenario comparisons.
 
-All 80 checks passed with zero failures.
+All 81 checks passed with zero failures.
 
 All 103 expected scenario trace lines matched.
 
@@ -195,7 +195,7 @@ readings.
 
 The five oldest readings were correctly overwritten.
 
-All 87 project checks passed, including 75 existing
+All 88 project checks passed, including 76 existing
 unit tests, six integration checks, and six
 automated scenario comparisons.
 
@@ -253,7 +253,7 @@ were preserved.
 
 ### Verification
 
-All 100 automated project checks passed.
+All 101 automated project checks passed.
 
 All seven required scenarios were verified.
 
@@ -267,3 +267,74 @@ the complete Scenario 06 historical report.
 
 No sanitizer errors were reported during the
 full test suite.
+
+## Week 10: Consolidated Testing and Final Audit
+
+### AI Tool Used
+
+ChatGPT (OpenAI)
+
+### How AI Was Used
+
+ChatGPT assisted with:
+
+- Designing the centralized test runner.
+- Updating the Makefile and scenario test scripts.
+- Implementing consolidated pass/fail accounting.
+- Designing a deliberate failure detection experiment.
+- Reviewing the professor's assignment requirements.
+- Identifying outdated documentation and test counts.
+
+### AI Mistake and Correction
+
+ChatGPT incorrectly assumed that the Week 4 storage
+test program contained 12 checks instead of 13.
+
+Consequently, the first consolidated test run reported:
+
+    Tests passed: 101, failed: 0,
+    not run: 0, suite errors: 1
+
+Every individual test passed, but the test runner
+correctly detected an inconsistent expected count.
+
+The expected count was corrected from 12 to 13.
+
+The corrected full test suite reported:
+
+    Tests passed: 101, failed: 0,
+    not run: 0, suite errors: 0
+
+The command returned exit status 0.
+
+Historical test totals were corrected accordingly.
+
+This demonstrates why AI-generated assumptions must
+be checked against actual program behavior.
+
+### Deliberate Failure Verification
+
+A temporary copy of the project was created to
+verify that the consolidated test runner detects
+incorrect scenario output.
+
+An intentional mismatch was added to the expected
+output for Scenario 01.
+
+The temporary project reported:
+
+    Tests passed: 100, failed: 1,
+    not run: 0, suite errors: 0
+
+The make test command returned an unsuccessful
+exit status, as expected.
+
+The original project remained unchanged and
+subsequently reported:
+
+    Tests passed: 101, failed: 0,
+    not run: 0, suite errors: 0
+
+This verified both successful test execution and
+failure detection without modifying the original
+scenario files.
