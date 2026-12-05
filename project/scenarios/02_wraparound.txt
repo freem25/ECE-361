@@ -1,0 +1,21 @@
+# Scenario 02: Circular buffer wrap-around
+# Process 35 readings using a 30-entry circular buffer.
+# The first five readings must be overwritten.
+
+start 1791273600
+
+# tick  temp  rh    switches
+0       23.5  15.0  0x0
+1       60.0  15.0  0x1
+5       77.9  20.0  0x1
+6       78.0  20.0  0x1
+10      80.0  21.0  0x1
+12      79.0  22.0  0x3
+13      79.0  22.0  0x1
+
+# The buffer becomes full at tick 29.
+# Tick 30 overwrites the first reading.
+30      77.5  23.0  0x1
+
+# Final reading: 35 total readings processed.
+34      80.0  24.0  0x1

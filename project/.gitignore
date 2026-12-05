@@ -14,3 +14,4 @@ iom361_r4/
 /tests/test_aux
 /tests/test_clock
 /tests/test_sensor
+/tests/test_aux_scenario

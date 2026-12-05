@@ -827,3 +827,79 @@ No sanitizer errors were reported.
 
 Normal compilation settings were restored following
 sanitizer verification.
+
+## 13. Week 7 Completion: Circular Buffer Integration Verification
+
+### Objective
+
+Complete the required circular buffer wrap-around
+scenario and verify the retained sensor readings
+after the buffer exceeds its fixed capacity.
+
+### Scenario 02: Circular Buffer Wrap-around
+
+Scenario 02 processes 35 consecutive sensor readings
+from tick 0 through tick 34.
+
+The circular buffer has a fixed capacity of 30 readings.
+
+After processing all 35 readings:
+
+- The buffer contains exactly 30 readings.
+- The buffer is full.
+- The next insertion index is expected to be 5.
+- The oldest retained reading is from tick 5.
+- The newest retained reading is from tick 34.
+- The readings from ticks 0 through 4 are overwritten.
+
+All 35 scenario trace lines matched their expected
+output exactly.
+
+### Scenario-Driven Integration Tests
+
+A dedicated integration test was implemented in
+tests/test_aux_scenario.c.
+
+The test uses the existing scenario loader, simulated
+hardware, sensor module, clock module, and circular
+buffer through their public interfaces.
+
+Six integration checks verify:
+
+- Correct buffer growth across 35 readings.
+- A maximum capacity of exactly 30 readings.
+- Correct newest retained reading.
+- Correct oldest retained reading.
+- Correct timestamps, temperatures, humidity values,
+  and ordering of all 30 retained readings.
+- Rejection of an invalid buffer index.
+
+All six integration checks passed.
+
+The integration test independently exercises the
+same sensor acquisition and buffer insertion
+operations used by main.c.
+
+### Automated Testing
+
+The Makefile now automatically executes Scenario 02
+and the circular buffer integration tests.
+
+The make clean target removes the integration
+test executable.
+
+The executable is also excluded through .gitignore.
+
+### Verification Results
+
+- Existing unit tests: 75 passed.
+- Circular buffer integration checks: 6 passed.
+- Automated scenario comparisons: 6 passed.
+- Total checks: 87 passed, 0 failed.
+- Expected scenario trace lines matched: 138 of 138.
+
+No errors were reported during AddressSanitizer
+and UndefinedBehaviorSanitizer testing.
+
+The original circular buffer implementation was
+preserved without modification.

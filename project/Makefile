@@ -50,7 +50,7 @@ tests/test_aux: tests/test_aux.c aux.c aux.h sensor.h
 
 
 # Run the sauna scenario and all current unit tests.
-test: sauna test_store_week4 test_store_bst test_fsm test_sauna_status tests/test_aux tests/test_clock tests/test_sensor
+test: sauna test_store_week4 test_store_bst test_fsm test_sauna_status tests/test_aux tests/test_clock tests/test_sensor tests/test_aux_scenario
 	$(MAKE) test-scenarios
 	./test_store_week4
 	./test_store_bst
@@ -59,13 +59,14 @@ test: sauna test_store_week4 test_store_bst test_fsm test_sauna_status tests/tes
 	./tests/test_aux
 	./tests/test_clock
 	./tests/test_sensor
+	./tests/test_aux_scenario
 
 
 
 
 # Remove all compiled executables and object files.
 clean:
-	rm -f sauna $(OBJS) test_store_week4 test_store_bst test_fsm test_sauna_status tests/test_aux tests/test_clock tests/test_sensor
+	rm -f sauna $(OBJS) test_store_week4 test_store_bst test_fsm test_sauna_status tests/test_aux tests/test_clock tests/test_sensor tests/test_aux_scenario
 
 
 
@@ -74,7 +75,7 @@ test-scenarios: sauna
 	@set -eu; \
 	actual=$$(mktemp); \
 	trap 'rm -f "$$actual"' EXIT; \
-	for scenario in 01_normal 03_thresholds 04_humidity_rule_corrected 05_unexpected_inputs 07_midnight; do \
+	for scenario in 01_normal 02_wraparound 03_thresholds 04_humidity_rule_corrected 05_unexpected_inputs 07_midnight; do \
 	    if ./sauna "scenarios/$$scenario.txt" > "$$actual" && \
 	       diff -u "scenarios/$$scenario.expected" "$$actual"; then \
 	        echo "Scenario $$scenario: PASS"; \
@@ -91,3 +92,7 @@ tests/test_clock: tests/test_clock.c sauna_clock.c sauna_clock.h
 # Build the sensor conversion unit tests.
 tests/test_sensor: tests/test_sensor.c sensor.c sensor.h iom361_r4.c iom361_r4.h
 	$(CC) $(CFLAGS) -I. tests/test_sensor.c sensor.c iom361_r4.c -o tests/test_sensor $(LDLIBS)
+
+# Build the circular buffer scenario integration tests.
+tests/test_aux_scenario: tests/test_aux_scenario.c aux.c aux.h scenario.c scenario.h sensor.c sensor.h sauna_clock.c sauna_clock.h iom361_r4.c iom361_r4.h
+	$(CC) $(CFLAGS) -I. tests/test_aux_scenario.c aux.c scenario.c sensor.c sauna_clock.c iom361_r4.c -o tests/test_aux_scenario $(LDLIBS)
