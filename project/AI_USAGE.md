@@ -205,3 +205,65 @@ No sanitizer errors were reported.
 
 The existing circular buffer implementation was
 preserved without modification.
+
+## Week 9 Completion: Historical Storage and Q1 Reporting
+
+### AI Tool Used
+
+ChatGPT (OpenAI)
+
+### How AI Was Used
+
+ChatGPT assisted with implementing the remaining
+Week 9 historical storage and reporting functionality.
+
+AI assistance included:
+
+- Reviewing the existing BST implementation.
+- Integrating BST record insertion into main.c.
+- Adding record-count verification.
+- Updating memory cleanup paths.
+- Implementing report.c and report.h.
+- Designing the inclusive time-window filter.
+- Implementing chronological sorting using qsort().
+- Implementing command-line timestamp parsing.
+- Implementing the --report command-line mode.
+- Developing seven reporting unit tests.
+- Designing Scenario 06.
+- Calculating six expected reporting outputs.
+- Creating an automated reporting test script.
+- Updating the Makefile and .gitignore.
+- Providing Valgrind and sanitizer testing commands.
+- Reviewing terminal verification results.
+- Documenting reporting behavior and complexity.
+
+### Design Decisions
+
+The reporting module uses the public BST traversal
+interface rather than accessing private tree nodes.
+
+Matching records are copied into a temporary array
+and sorted chronologically without modifying the BST.
+
+The reporting function accepts an output stream to
+support automated exact-output comparisons.
+
+The existing circular buffer and BST implementations
+were preserved.
+
+### Verification
+
+All 100 automated project checks passed.
+
+All seven required scenarios were verified.
+
+The complete historical report returned all 35
+expected readings, including readings overwritten
+in the circular buffer.
+
+Valgrind reported zero memory leaks and zero
+memory errors for the reporting unit tests and
+the complete Scenario 06 historical report.
+
+No sanitizer errors were reported during the
+full test suite.

@@ -4,7 +4,7 @@ LDLIBS = -lm
 
 OBJS = main.o iom361_r4.o sensor.o scenario.o fsm.o store.o aux.o report.o bits.o sauna_status.o sauna_clock.o
 
-.PHONY: all test clean test-scenarios
+.PHONY: all test clean test-scenarios test-reports
 
 all: sauna
 
@@ -21,7 +21,7 @@ sauna_status.o: sauna_status.c sauna_status.h bits.h fsm.h
 fsm.o: fsm.c fsm.h
 store.o: store.c store.h sensor.h
 aux.o: aux.c aux.h
-report.o: report.c report.h
+report.o: report.c report.h store.h sensor.h fsm.h sauna_clock.h
 sauna_clock.o: sauna_clock.c sauna_clock.h
 
 test_store_week4: test_store_week4.c store.c store.h sensor.h
@@ -50,7 +50,7 @@ tests/test_aux: tests/test_aux.c aux.c aux.h sensor.h
 
 
 # Run the sauna scenario and all current unit tests.
-test: sauna test_store_week4 test_store_bst test_fsm test_sauna_status tests/test_aux tests/test_clock tests/test_sensor tests/test_aux_scenario
+test: sauna test_store_week4 test_store_bst test_fsm test_sauna_status tests/test_aux tests/test_clock tests/test_sensor tests/test_aux_scenario tests/test_report
 	$(MAKE) test-scenarios
 	./test_store_week4
 	./test_store_bst
@@ -60,13 +60,14 @@ test: sauna test_store_week4 test_store_bst test_fsm test_sauna_status tests/tes
 	./tests/test_clock
 	./tests/test_sensor
 	./tests/test_aux_scenario
+	./tests/test_report
 
 
 
 
 # Remove all compiled executables and object files.
 clean:
-	rm -f sauna $(OBJS) test_store_week4 test_store_bst test_fsm test_sauna_status tests/test_aux tests/test_clock tests/test_sensor tests/test_aux_scenario
+	rm -f sauna $(OBJS) test_store_week4 test_store_bst test_fsm test_sauna_status tests/test_aux tests/test_clock tests/test_sensor tests/test_aux_scenario tests/test_report
 
 
 
@@ -84,6 +85,7 @@ test-scenarios: sauna
 	        exit 1; \
 	    fi; \
 	done
+	$(MAKE) test-reports
 
 # Build the clock unit tests.
 tests/test_clock: tests/test_clock.c sauna_clock.c sauna_clock.h
@@ -96,3 +98,11 @@ tests/test_sensor: tests/test_sensor.c sensor.c sensor.h iom361_r4.c iom361_r4.h
 # Build the circular buffer scenario integration tests.
 tests/test_aux_scenario: tests/test_aux_scenario.c aux.c aux.h scenario.c scenario.h sensor.c sensor.h sauna_clock.c sauna_clock.h iom361_r4.c iom361_r4.h
 	$(CC) $(CFLAGS) -I. tests/test_aux_scenario.c aux.c scenario.c sensor.c sauna_clock.c iom361_r4.c -o tests/test_aux_scenario $(LDLIBS)
+
+# Build the Q1 reporting unit tests.
+tests/test_report: tests/test_report.c report.c report.h store.c store.h sensor.h fsm.c fsm.h sauna_clock.c sauna_clock.h
+	$(CC) $(CFLAGS) -I. tests/test_report.c report.c store.c fsm.c sauna_clock.c -o tests/test_report $(LDLIBS)
+
+# Verify all Scenario 06 report cases.
+test-reports: sauna
+	sh tests/test_report_scenarios.sh

@@ -903,3 +903,218 @@ and UndefinedBehaviorSanitizer testing.
 
 The original circular buffer implementation was
 preserved without modification.
+
+## 14. Week 9 Completion: BST Integration and Q1 Reporting
+
+### Objective
+
+Integrate the K4 binary search tree into the sauna
+controller and implement the assigned Q1 time-window
+reporting functionality.
+
+### Historical Record Storage
+
+The main scenario replay now creates a binary search
+tree before processing sensor readings.
+
+Every tick produces a complete record containing:
+
+- Sensor timestamp.
+- Temperature.
+- Relative humidity.
+- Current sauna operating state.
+- Packed 32-bit status word.
+
+Each complete record is inserted into the BST.
+
+Unlike the circular buffer, which retains only the
+30 most recent sensor readings, the BST retains all
+historical records throughout scenario replay.
+
+A runtime count check verifies that the number of
+stored records equals the number of processed ticks.
+
+Both data structures are released upon successful
+completion and on subsequent replay error paths.
+
+### Q1 Time-Window Reporting
+
+The reporting module is implemented in report.c
+and report.h.
+
+The report_time_window() function accepts a store,
+two Unix timestamps, and an output stream.
+
+The requested time window includes both endpoints:
+
+    t0 <= timestamp <= t1
+
+The reporting module accesses historical records
+through the public store interface.
+
+Private BST nodes are not accessed directly.
+
+### Chronological Sorting
+
+The BST organizes records by quantized humidity,
+rather than timestamp.
+
+Therefore, an in-order BST traversal does not
+necessarily produce chronological order.
+
+Matching records are copied into a temporary
+dynamically allocated array and sorted by timestamp
+using the C standard library qsort() function.
+
+The original BST remains unchanged.
+
+The temporary array is released after reporting
+or upon a reporting error.
+
+### Reporting Complexity
+
+Let n be the number of stored records and k be
+the number of records inside the requested window.
+
+The BST traversal requires O(n) time.
+
+Sorting typically requires O(k log k) time with
+the qsort implementation used on Ubuntu.
+
+Printing the selected records requires O(k) time.
+
+The temporary array allocation requires O(n)
+additional memory in the current implementation.
+
+The recursive BST traversal also requires O(h)
+stack space, where h is the tree height.
+
+### Command-Line Interface
+
+Normal scenario replay:
+
+    ./sauna scenario.txt
+
+Q1 reporting mode:
+
+    ./sauna scenario.txt --report t0 t1
+
+Both modes replay the complete scenario and
+populate the circular buffer and BST.
+
+Report mode suppresses the normal per-tick trace
+and prints only the requested historical readings.
+
+Each report line contains:
+
+- UTC timestamp.
+- Sauna state.
+- Temperature to one decimal place.
+- Relative humidity to one decimal place.
+
+### Special Cases
+
+Identical endpoints select readings at that
+specific timestamp.
+
+An empty time window prints:
+
+    No readings in time window.
+
+Reversed timestamps print:
+
+    No readings: invalid time window (t0 > t1).
+
+Malformed or unrepresentable timestamp arguments
+are rejected with a nonzero exit status.
+
+### Reporting Unit Tests
+
+Seven reporting unit tests verify:
+
+- Reporting from an empty store.
+- Chronological sorting.
+- Inclusive endpoints.
+- Identical endpoints.
+- An empty time window.
+- A window before the first reading.
+- Reversed timestamps.
+
+All seven tests passed.
+
+### Scenario 06: Time-Window Reporting
+
+Scenario 06 contains 35 sensor readings with
+nonmonotonic humidity values and duplicate
+humidity keys.
+
+Six automated comparisons verify:
+
+- Complete historical report: 35 readings.
+- Inclusive time window: 3 readings.
+- Identical endpoints: 1 reading.
+- Window before the first reading.
+- Window after the last reading.
+- Reversed time window.
+
+All six comparisons passed.
+
+The complete historical report demonstrates that
+the BST retains readings that have already been
+overwritten in the circular buffer.
+
+### Automated Testing
+
+The Makefile automatically builds and executes
+the reporting unit tests.
+
+The test-reports target executes all six
+Scenario 06 report comparisons.
+
+All reporting tests are included in make test.
+
+### Verification Results
+
+- Week 4 storage tests: 12 passed.
+- Week 8 BST tests: 19 passed.
+- FSM tests: 16 passed.
+- Status word tests: 8 passed.
+- Circular buffer tests: 10 passed.
+- Clock tests: 4 passed.
+- Sensor conversion tests: 6 passed.
+- Circular buffer integration checks: 6 passed.
+- Reporting unit tests: 7 passed.
+- Normal scenario comparisons: 6 passed.
+- Reporting scenario comparisons: 6 passed.
+
+Total: 100 passing checks, 0 failures.
+
+All seven required scenarios passed.
+
+All 138 normal scenario trace lines matched.
+All 42 expected report output lines matched,
+including three explanatory message lines.
+
+### Memory Verification
+
+Valgrind verification of the reporting unit tests:
+
+- Allocations: 34.
+- Deallocations: 34.
+- Total allocated: 40,104 bytes.
+- Memory remaining at exit: 0 bytes.
+- Detected memory errors: 0.
+
+Valgrind verification of the complete Scenario 06
+historical report:
+
+- Allocations: 50.
+- Deallocations: 50.
+- Total allocated: 17,864 bytes.
+- Memory remaining at exit: 0 bytes.
+- Detected memory errors: 0.
+
+AddressSanitizer and UndefinedBehaviorSanitizer
+testing also reported no errors.
+
+Normal compilation settings were restored.

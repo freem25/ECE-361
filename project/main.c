@@ -2,6 +2,10 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <time.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <inttypes.h>
 
 #include "sauna_status.h"
 #include "iom361_r4.h"
@@ -13,13 +17,81 @@
 #include "report.h"
 #include "sauna_clock.h"
 
+/* Convert a command-line argument to a Unix timestamp. */
+static int parse_timestamp(const char *text, time_t *out)
+{
+    if (text == NULL || out == NULL) {
+        return -1;
+    }
+
+    const char *p = text;
+
+    if (*p == '+' || *p == '-') {
+        p++;
+    }
+
+    if (*p == '\0') {
+        return -1;
+    }
+
+    /* Reject anything other than decimal digits. */
+    while (*p != '\0') {
+        if (*p < '0' || *p > '9') {
+            return -1;
+        }
+
+        p++;
+    }
+
+    errno = 0;
+    char *end;
+
+    intmax_t value = strtoimax(text, &end, 10);
+
+    if (errno == ERANGE || end == text || *end != '\0') {
+        return -1;
+    }
+
+    time_t timestamp = (time_t)value;
+
+    if ((intmax_t)timestamp != value) {
+        return -1;
+    }
+
+    *out = timestamp;
+
+    return 0;
+}
+
 int main(int argc, char *argv[])
 {
     int rc;
 
-    /* Require a scenario filename. */
-    if (argc != 2) {
-        fprintf(stderr, "Usage: %s scenario.txt\n", argv[0]);
+    int report_mode = 0;
+    time_t t0 = 0;
+    time_t t1 = 0;
+
+    /* Accept normal mode or time-window report mode. */
+    if (argc == 2) {
+        report_mode = 0;
+
+    } else if (argc == 5 &&
+               strcmp(argv[2], "--report") == 0) {
+
+        report_mode = 1;
+
+        if (parse_timestamp(argv[3], &t0) != 0 ||
+            parse_timestamp(argv[4], &t1) != 0) {
+
+            fprintf(stderr, "Invalid report timestamp\n");
+            return 1;
+        }
+
+    } else {
+        fprintf(stderr,
+                "Usage: %s scenario.txt [--report t0 t1]\n",
+                argv[0]);
+
         return 1;
     }
 
@@ -73,6 +145,15 @@ int main(int argc, char *argv[])
     }
 
 
+    /* Create the BST for all historical records. */
+    store_t *store = store_create();
+
+    if (store == NULL) {
+        fprintf(stderr, "Failed to create BST\n");
+        aux_destroy(buffer);
+        return 1;
+    }
+
     /* Get the final scenario tick. */
     uint32_t last_tick = scenario.lines[scenario.count - 1].tick;
 
@@ -102,7 +183,8 @@ int humidity_lockout = 0;
             fprintf(stderr, "No values at tick %u\n",
                     (unsigned)tick);
 
-           /* Free the circular buffer before exiting. */
+           /* Free both data structures before exiting. */
+            store_destroy(store);
             aux_destroy(buffer);
             return 1;
         }
@@ -116,6 +198,7 @@ int humidity_lockout = 0;
 
         if (sauna_clock_at_tick(scenario.start, tick, &now) != 0) {
             fprintf(stderr, "Timestamp calculation failed\n");
+            store_destroy(store);
             aux_destroy(buffer);
             return 1;
         }
@@ -127,7 +210,8 @@ int humidity_lockout = 0;
 
         if (rc != 0) {
             fprintf(stderr, "Sensor read failed: %d\n", rc);
-           /* Free the circular buffer before exiting. */
+           /* Free both data structures before exiting. */
+            store_destroy(store);
             aux_destroy(buffer);
             return 1;
         }
@@ -142,7 +226,8 @@ int humidity_lockout = 0;
         if (aux_add(buffer, &reading) != 0) {
             fprintf(stderr, "Failed to add sensor reading\n");
 
-            /* Release the allocated buffer before exiting. */
+            /* Release both data structures before exiting. */
+            store_destroy(store);
             aux_destroy(buffer);
             return 1;
         }
@@ -154,7 +239,8 @@ int humidity_lockout = 0;
 
         if (rc != 0) {
             fprintf(stderr, "Switch read failed: %d\n", rc);
-           /* Free the circular buffer before exiting. */
+           /* Free both data structures before exiting. */
+            store_destroy(store);
             aux_destroy(buffer);
             return 1;
         }
@@ -310,7 +396,8 @@ int humidity_lockout = 0;
 
         if (rc != 0) {
             fprintf(stderr, "LED write failed: %d\n", rc);
-           /* Free the circular buffer before exiting. */
+           /* Free both data structures before exiting. */
+            store_destroy(store);
             aux_destroy(buffer);
             return 1;
         }
@@ -322,7 +409,8 @@ int humidity_lockout = 0;
 
         if (rc != 0) {
             fprintf(stderr, "LED read failed: %d\n", rc);
-           /* Free the circular buffer before exiting. */
+           /* Free both data structures before exiting. */
+            store_destroy(store);
             aux_destroy(buffer);
             return 1;
         }
@@ -378,54 +466,88 @@ uint32_t status = sauna_status_pack(
 
         if (rc != 0) {
             fprintf(stderr, "RGB LED write failed: %d\n", rc);
-           /* Free the circular buffer before exiting. */
+           /* Free both data structures before exiting. */
+            store_destroy(store);
             aux_destroy(buffer);
             return 1;
         }
 
+
+        /* Store the complete record for this tick. */
+        record_t record = {
+            .reading = reading,
+            .state = state,
+            .status = status
+        };
+
+        if (store_insert(store, &record) != 0) {
+            fprintf(stderr, "Failed to insert BST record\n");
+            store_destroy(store);
+            aux_destroy(buffer);
+            return 1;
+        }
 
         /* Save switches for the next tick. */
         previous_switches = switches;
 
 
-        /* Format the timestamp in UTC. */
-        char time_string[32];
+        if (!report_mode) {
+            /* Format the timestamp in UTC. */
+            char time_string[32];
 
-        if (sauna_clock_format(reading.timestamp,
-                               time_string,
-                               sizeof(time_string)) != 0) {
-            fprintf(stderr, "Time formatting failed\n");
-           /* Free the circular buffer before exiting. */
-            aux_destroy(buffer);
-            return 1;
+            if (sauna_clock_format(reading.timestamp,
+                                   time_string,
+                                   sizeof(time_string)) != 0) {
+                fprintf(stderr, "Time formatting failed\n");
+               /* Free both data structures before exiting. */
+                store_destroy(store);
+                aux_destroy(buffer);
+                return 1;
+            }
+
+
+
+
+            /* Print the required sauna controller trace. */
+            printf("%s state=%s temp=%.1f rh=%.1f "
+                   "leds=0x%X status=0x%08X\n",
+                   time_string,
+                   fsm_state_name(state),
+                   reading.temperature,
+                   reading.humidity,
+                   (unsigned)leds,
+                   (unsigned)status);
         }
-
-
-
-
-        /* Print the required sauna controller trace. */
-        printf("%s state=%s temp=%.1f rh=%.1f "
-               "leds=0x%X status=0x%08X\n",
-               time_string,
-               fsm_state_name(state),
-               reading.temperature,
-               reading.humidity,
-               (unsigned)leds,
-               (unsigned)status);
-
-
 
         if (tick == last_tick) {
             break;
         }
     }
 
-    /*
-     * The scenario replay has finished.
-     *
-     * Free the dynamically allocated circular buffer
-     * and all memory associated with it.
-     */
+    /* Verify that every tick produced one BST record. */
+    uint64_t expected_count = (uint64_t)last_tick + 1;
+
+    if ((uint64_t)store_count(store) != expected_count) {
+        fprintf(stderr, "Incorrect BST record count\n");
+        store_destroy(store);
+        aux_destroy(buffer);
+        return 1;
+    }
+
+    /* Generate the requested time-window report. */
+    if (report_mode) {
+        if (report_time_window(store, t0, t1, stdout) != 0 ||
+            fflush(stdout) != 0) {
+
+            fprintf(stderr, "Report generation failed\n");
+            store_destroy(store);
+            aux_destroy(buffer);
+            return 1;
+        }
+    }
+
+    /* Release both dynamically allocated data structures. */
+    store_destroy(store);
     aux_destroy(buffer);
 
     /* Return success after completing the simulation. */
